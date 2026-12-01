@@ -46,6 +46,12 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' })
 })
 
+// Imágenes subidas en modo local (en AWS se sirven desde S3/CloudFront)
+if ((process.env.STORAGE_DRIVER || 'local').toLowerCase() === 'local') {
+  const { LOCAL_DIR } = require('./src/services/uploadService')
+  app.use('/uploads', express.static(LOCAL_DIR, { maxAge: '7d' }))
+}
+
 app.use(generalLimiter)
 
 //rutas
