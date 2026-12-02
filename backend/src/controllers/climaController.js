@@ -1,6 +1,7 @@
 const { getClima, getClimaPorCoordenadas } = require('../services/weatherService')
 const pool = require('../config/database')
 const logger = require('../config/logger')
+const aiProvider = require('../services/aiProvider')
 
 const climaController = {
   async obtenerClima(req, res) {
@@ -88,9 +89,6 @@ const climaController = {
 
   async outfitInteligente(req, res) {
     try {
-      const apiKey = process.env.GEMINI_API_KEY
-      if (!apiKey) throw new Error('GEMINI_API_KEY no configurada en .env')
-
       const { lat, lon } = req.query
       logger.info('Generando outfit inteligente con IA', { lat, lon })
       
@@ -136,51 +134,18 @@ const climaController = {
         let decisionIA;
         
         try {
-          logger.info('Consultando Gemini API para outfit inteligente', { usuarioId: user_id })
-          
-          // 📡 Intento de conectar con Gemini
-          const response = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    "role": "user", 
-                    "parts": [{
-                      "text": `Eres el motor de estilismo de PinWand. Tu labor es armar el MEJOR outfit completo posible combinando prendas del clóset del usuario para el clima actual.
-                      INVENTARIO DE PRENDAS DISPONIBLES EN LA BASE DE DATOS (Usa estos IDs y tipos reales): ${JSON.stringify(todasLasPrendas)}
-                      Clima actual en ${clima.ciudad}: ${clima.temperatura}°C, Clasificación: ${clima.clasificacion}.
-                      REGLAS DE ESTILISMO OBLIGATORIAS:
-                      1. Un outfit completo DEBE incluir idealmente: una prenda parte superior (tipo: "superior"), una prenda parte inferior (tipo: "inferior") y calzado (tipo: "calzado").
-                      2. Como la clasificación es '${clima.clasificacion}', busca y agrega obligatoriamente una prenda de abrigo (tipo: "abrigo" o "exterior") si está disponible.
-                      3. Selecciona como MÁXIMO un elemento de cada tipo.
-                      REGLA ESTRICTA DE FORMATO: Debes responder ÚNICAMENTE con el objeto JSON puro sin markdown (\`\`\`json).
-                      ESTRUCTURA REQUERIDA: {"idsSeleccionados": [1, 4], "consejoEstilo": "Tu consejo corto."}`
-                    }]
-                  }
-                ],
-                "generationConfig": { "responseMimeType": "application/json", "temperature": 0.1 }
-              })
-            }
-          );
+          logger.info('Consultando aiProvider para outfit inteligente', { usuarioId: user_id })
 
-          if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error?.message || 'Servidor sobrecargado');
-          }
-          
-          const data = await response.json();
-          let textoIA = data.candidates[0].content.parts[0].text;
-          textoIA = textoIA.replace(/```json/ig, '').replace(/```/g, '').trim();
-          decisionIA = JSON.parse(textoIA);
-          
-          logger.info('Outfit inteligente generado por Gemini exitosamente', { usuarioId: user_id, prendas: decisionIA.idsSeleccionados.length })
+          decisionIA = await aiProvider.elegirOutfit({
+            clima,
+            prendas: todasLasPrendas,
+          });
 
-        } catch (geminiError) {
-          // 🛡️ EL ESCUDO: Si Gemini está saturado o falla, el backend autogenera la respuesta sin caerse
-          logger.warn('Gemini fuera de servicio, usando algoritmo respaldo', { usuarioId: user_id, error: geminiError.message })
+          logger.info('Outfit inteligente generado por IA exitosamente', { usuarioId: user_id, prendas: decisionIA.idsSeleccionados.length })
+
+        } catch (iaError) {
+          // 🛡️ EL ESCUDO: Si la IA está saturada o falla, el backend autogenera la respuesta sin caerse
+          logger.warn('Proveedor de IA fuera de servicio, usando algoritmo respaldo', { usuarioId: user_id, error: iaError.message })
           
           const idsSugeridos = [];
           const tiposVistos = new Set();
