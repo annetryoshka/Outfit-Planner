@@ -188,3 +188,12 @@ npm run dev
 ---
 
 Proyecto desarrollado para Tecnologias Web II 
+
+---
+
+## Despliegue en AWS
+
+La aplicación se despliega en Amazon EC2 con Docker Compose, leyendo secretos desde AWS Systems Manager Parameter Store e imágenes desde Amazon ECR.
+
+- Scripts de despliegue y generación de variables: [`deploy/deploy.sh`](deploy/deploy.sh) y [`deploy/env-from-ssm.sh`](deploy/env-from-ssm.sh).
+- Consulta la guía paso a paso (requisitos, primera instalación, rollback y parámetros esperados) en [deploy/README.md](deploy/README.md).
