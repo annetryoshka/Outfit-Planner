@@ -71,5 +71,6 @@ Solo se listan los nombres (los valores secretos viven exclusivamente en Paramet
 - `JWT_SECRET`, `JWT_EXPIRES_IN`
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`
 - `GEMINI_API_KEY`, `OPENWEATHER_API_KEY`, `REMOVE_BG_API_KEY`, `LIGHTX_API_KEY`, `CHANNEL3_API_KEY`, `SCRAPING_BEE_API_KEY`
-- `AI_PROVIDER`, `BG_REMOVAL_PROVIDER`, `BEDROCK_TEXT_MODEL_ID`, `BEDROCK_BG_REMOVAL_MODEL_ID`
+- `AI_PROVIDER`, `BG_REMOVAL_PROVIDER`
+- `BEDROCK_TEXT_MODEL_ID`, `BEDROCK_BG_REMOVAL_MODEL_ID` (opcionales; el código tiene valores por defecto)
 - `INTERNAL_API_TOKEN` (opcional, para la Lambda programada)
