@@ -1,0 +1,18 @@
+{
+  "Records": [
+    {
+      "eventVersion": "2.1",
+      "eventSource": "aws:s3",
+      "awsRegion": "us-east-1",
+      "eventName": "ObjectRemoved:Delete",
+      "s3": {
+        "bucket": {
+          "name": "pinwand-media-mlb"
+        },
+        "object": {
+          "key": "prendas/agente-test/prueba.png"
+        }
+      }
+    }
+  ]
+}
