@@ -15,7 +15,6 @@ sudo mkdir -p /opt/pinwand
 sudo chown ubuntu:ubuntu /opt/pinwand
 git clone https://github.com/pabsoto/Outfit-Planner.git /opt/pinwand/Outfit-Planner
 cd /opt/pinwand/Outfit-Planner
-chmod +x deploy/*.sh
 ```
 
 ## Desplegar o actualizar
