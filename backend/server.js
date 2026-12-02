@@ -24,7 +24,8 @@ const logger = require('./src/config/logger')
 
 const app = express()
 const PORT = process.env.PORT || 3000
-app.set('trust proxy', 1)
+const trustProxy = Number.parseInt(process.env.TRUST_PROXY || '1', 10)
+app.set('trust proxy', Number.isNaN(trustProxy) ? 1 : trustProxy)
 
 const corsOrigin = (process.env.CORS_ORIGIN || 'http://localhost:5173')
   .split(',')
