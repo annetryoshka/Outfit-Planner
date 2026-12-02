@@ -1,0 +1,11 @@
+{
+  "name": "pinwand-lambda-thumbnails",
+  "version": "1.0.0",
+  "description": "Lambda para generar miniaturas WebP de prendas en S3",
+  "type": "module",
+  "main": "index.mjs",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1183.0",
+    "sharp": "^0.35.4"
+  }
+}
