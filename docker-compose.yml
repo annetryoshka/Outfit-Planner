@@ -1,6 +1,5 @@
-# Solo la base de datos por ahora; después se agregan backend y frontend.
-# Pon este archivo en la raíz del repo (junto a las carpetas backend/ y frontend/)
-# y el init.sql en database/init.sql (si lo guardas en otra carpeta, cambia la ruta del volumen).
+# Raíz del repo, junto a backend/ y frontend/.
+# init.sql en database/init.sql. Secretos del backend solo en backend/.env.
 
 services:
   db:
@@ -15,6 +14,27 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      - db
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_SSL: "false"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
 
 volumes:
   pgdata:

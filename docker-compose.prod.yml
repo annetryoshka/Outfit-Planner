@@ -1,0 +1,20 @@
+# Producción en EC2. La base es RDS.
+# DB_HOST, DB_SSL y el resto de secretos van solo en backend/.env.
+
+services:
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
