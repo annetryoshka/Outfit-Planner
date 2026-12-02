@@ -1,15 +1,15 @@
 const Prenda = require('../models/Prenda');
-const { removeBG } = require('../services/removeBGservice')
+const aiProvider = require('../services/aiProvider')
 const { uploadToStorage, deleteFromStorage } = require('../services/uploadService')
 
 const prendaController = {
-  /** Vista previa: quita el fondo vía remove.bg sin guardar en BD (respuesta PNG). */
+  /** Vista previa: quita el fondo sin guardar en BD (respuesta PNG). */
   async quitarFondoPreview(req, res) {
     try {
       if (!req.file) {
         return res.status(400).json({ message: 'Se requiere una imagen' })
       }
-      const imagenSinFondo = await removeBG(req.file.buffer)
+      const imagenSinFondo = await aiProvider.quitarFondo(req.file.buffer)
       if (!imagenSinFondo) {
         return res.status(502).json({ message: 'No se pudo quitar el fondo. Intenta de nuevo más tarde.' })
       }
@@ -35,8 +35,8 @@ const prendaController = {
 
       if (debeQuitarFondo) {
         console.log('Removiendo fondo...')
-        const imagenSinFondo = await removeBG(req.file.buffer)
-        console.log('Resultado removeBG:', imagenSinFondo ? 'ok' : 'falló o null')
+        const imagenSinFondo = await aiProvider.quitarFondo(req.file.buffer)
+        console.log('Resultado quitarFondo:', imagenSinFondo ? 'ok' : 'falló o null')
         if (imagenSinFondo) {
           console.log('Subiendo a Supabase Storage (PNG sin fondo)...')
           urlFinal = await uploadToStorage(
