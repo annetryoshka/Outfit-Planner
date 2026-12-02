@@ -246,7 +246,7 @@ const outfitController = {
       const buffer = Buffer.from(await responseIA.arrayBuffer());
       
       const nombreArchivo = `tryon_${req.usuario.id}_${Date.now()}`;
-      const urlFinal = await uploadToStorage(buffer, nombreArchivo, 'resultados-tryon', req.usuario.id, 'image/png');
+      const urlFinal = await uploadToStorage(buffer, nombreArchivo, 'resultados_tryon', req.usuario.id, 'image/png');
 
       res.json({ 
         status: 200,
