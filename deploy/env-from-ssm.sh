@@ -6,18 +6,12 @@ PREFIX="${2:-/pinwand/prod}"
 PREFIX="${PREFIX%/}"
 REGION="${AWS_REGION:-us-east-1}"
 
-PARAMS="$(aws ssm get-parameters-by-path \
+PARAMS_JSON="$(aws ssm get-parameters-by-path \
   --region "$REGION" \
   --path "$PREFIX" \
   --with-decryption \
   --recursive \
-  --query 'Parameters[].[Name,Value]' \
-  --output text)"
-
-if [[ -z "${PARAMS//[[:space:]]/}" ]]; then
-  echo "Error: no se encontraron parámetros en SSM bajo '$PREFIX' (región: $REGION)." >&2
-  exit 1
-fi
+  --output json)"
 
 OUTPUT_DIR="$(dirname "$OUTPUT_PATH")"
 mkdir -p "$OUTPUT_DIR"
@@ -27,23 +21,43 @@ umask 077
 TMP_FILE="$(mktemp "$OUTPUT_DIR/.env.tmp.XXXXXX")"
 trap 'rm -f "$TMP_FILE"' EXIT
 
-NAMES=()
-while IFS=$'\t' read -r full_name value; do
-  [[ -z "$full_name" ]] && continue
-  var_name="${full_name#"$PREFIX"/}"
-  var_name="${var_name##*/}"
-  printf '%s=%s\n' "$var_name" "$value" >> "$TMP_FILE"
-  NAMES+=("$var_name")
-done <<< "$PARAMS"
+NAMES_OUT="$(SSM_PARAMS_JSON="$PARAMS_JSON" python3 - "$TMP_FILE" "$PREFIX" "$REGION" <<'PY'
+import json
+import os
+import sys
 
-if [[ "${#NAMES[@]}" -eq 0 ]]; then
-  echo "Error: no se pudo extraer ninguna variable de '$PREFIX'." >&2
-  exit 1
-fi
+tmp_file, prefix, region = sys.argv[1], sys.argv[2], sys.argv[3]
+data = json.loads(os.environ["SSM_PARAMS_JSON"])
+params = data.get("Parameters") or []
+
+if not params:
+    print(f"Error: no se encontraron parámetros en SSM bajo '{prefix}' (región: {region}).", file=sys.stderr)
+    sys.exit(1)
+
+names = []
+with open(tmp_file, "w", encoding="utf-8") as fh:
+    for item in params:
+        full_name = item["Name"]
+        var_name = full_name.rsplit("/", 1)[-1]
+        value = item.get("Value", "")
+        if "'" in value or "\n" in value or "\r" in value:
+            print(
+                f"Error: el parámetro '{var_name}' contiene una comilla simple o un salto de línea, no permitido en .env.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        fh.write(f"{var_name}='{value}'\n")
+        names.append(var_name)
+
+for name in names:
+    print(name)
+PY
+)"
 
 mv "$TMP_FILE" "$OUTPUT_PATH"
 umask "$OLD_UMASK"
 trap - EXIT
 
+mapfile -t NAMES <<<"$NAMES_OUT"
 echo "Se escribieron ${#NAMES[@]} variables en $OUTPUT_PATH:"
 printf '  - %s\n' "${NAMES[@]}"
