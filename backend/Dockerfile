@@ -5,7 +5,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-COPY . .
+COPY --chown=node:node . .
+
+RUN mkdir -p /app/logs \
+ && chown -R node:node /app/logs
 
 EXPOSE 3000
 

@@ -4,17 +4,44 @@
 services:
   backend:
     build: ./backend
+    image: ${ECR_REGISTRY}/pinwand-backend:${IMAGE_TAG:-latest}
+    platform: linux/amd64
     restart: unless-stopped
     env_file:
       - ./backend/.env
+    environment:
+      NODE_ENV: production
+    # solo funciona en la EC2; para probar en local, comentar este bloque
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /pinwand/backend
+        awslogs-create-group: "true"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   frontend:
     build:
       context: ./frontend
       args:
         VITE_API_URL: /api
+    image: ${ECR_REGISTRY}/pinwand-frontend:${IMAGE_TAG:-latest}
+    platform: linux/amd64
     ports:
       - "80:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
+    # solo funciona en la EC2; para probar en local, comentar este bloque
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /pinwand/frontend
+        awslogs-create-group: "true"
