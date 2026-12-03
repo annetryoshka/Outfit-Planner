@@ -7,6 +7,7 @@ import Masonry from 'react-masonry-css'
 import outfitService from '../services/outfitService'
 import prendaService from '../services/prendaService'
 import { normalizeForDb } from '../utils/normalizeForDb'
+import { urlCors } from '../utils/urlCors'
 
 const TIPO_CATEGORIAS = {
   Superior: ['Camisa', 'Polera', 'Blusa', 'Chompa', 'Abrigo', 'Chaquetas'],
@@ -173,7 +174,7 @@ export default function LienzoPage() {
     alert('Este outfit es un clon. Solo puedes editar su nombre y ocasión desde el calendario.')
     return
   }
-  FabricImage.fromURL(prenda.imagen_url, { crossOrigin: 'anonymous' })
+  FabricImage.fromURL(urlCors(prenda.imagen_url), { crossOrigin: 'anonymous' })
     .then(img => {
       img.scaleToHeight(150)
       img.set({ left: 80, top: 80, hasControls: true })

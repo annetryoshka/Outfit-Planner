@@ -7,6 +7,7 @@ import prendaService from '../services/prendaService'
 import authService from '../services/authService'
 import guardadoService from '../services/guardadoService'
 import likeService from '../services/likeService'
+import { urlCors } from '../utils/urlCors'
 
 const fmt = (s) => {
   if (s == null || s === '') return ''
@@ -112,7 +113,7 @@ const PrendaDetail = () => {
   const handleDownload = async () => {
     if (!prenda?.imagen_url) return
     try {
-      const res = await fetch(prenda.imagen_url)
+      const res = await fetch(urlCors(prenda.imagen_url))
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -426,7 +427,7 @@ const MiniPin = ({ item, miUserId, guardadosIds, guardandoId, onNavigate, onEdit
     setMenuOpen(false)
     if (!item.imagen_url) return
     try {
-      const res = await fetch(item.imagen_url)
+      const res = await fetch(urlCors(item.imagen_url))
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
