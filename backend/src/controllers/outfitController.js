@@ -2,6 +2,16 @@ const Outfit = require('../models/Outfit')
 const { tryOnOutfit } = require('../services/tryonService')
 const { uploadToStorage, deleteFromStorage } = require('../services/uploadService')
 
+const esDueno = (recurso, req) => String(recurso.user_id) === String(req.usuario.id)
+
+// Dueño, o cualquiera si el outfit es público (respetando los perfiles privados)
+const puedeVer = async (outfit, req) => {
+  if (esDueno(outfit, req)) return true
+  if (!outfit.es_publico) return false
+  const visibles = await Outfit.findPublicosByUser(outfit.user_id, req.usuario.id)
+  return visibles.some(o => o.id === outfit.id)
+}
+
 const outfitController = {
   async crear(req, res) {
   try {
@@ -93,6 +103,9 @@ const outfitController = {
     try {
       const outfit = await Outfit.findById(req.params.id)
       if (!outfit) return res.status(404).json({ message: 'Outfit no encontrado unu' })
+      if (!(await puedeVer(outfit, req))) {
+        return res.status(403).json({ message: 'No puedes ver este outfit' })
+      }
       res.json(outfit)
     } catch (error) {
       res.status(500).json({ message: 'Error al obtener outfit', error: error.message })
@@ -115,6 +128,9 @@ const outfitController = {
       const outfitActual = await Outfit.findById(req.params.id)
       if (!outfitActual) {
         return res.status(404).json({ message: 'Outfit no encontrado' })
+      }
+      if (!esDueno(outfitActual, req)) {
+        return res.status(403).json({ message: 'No puedes editar este outfit' })
       }
 
       let imagen_url = outfitActual.imagen_url 
@@ -181,13 +197,17 @@ const outfitController = {
     try {
       const outfit = await Outfit.findById(req.params.id)
       if (!outfit) return res.status(404).json({ message: 'Outfit no encontrado' })
+      if (!esDueno(outfit, req)) {
+        return res.status(403).json({ message: 'No puedes eliminar este outfit' })
+      }
+
+      await Outfit.delete(req.params.id)
 
       // Eliminar imagen del bucket
       if (outfit.imagen_url) {
         await deleteFromStorage(outfit.imagen_url, 'outfits')
       }
 
-      await Outfit.delete(req.params.id)
       res.json({ message: 'Outfit eliminado' })
 
     } catch (error) {
@@ -197,6 +217,12 @@ const outfitController = {
 
   async agregarPrenda(req, res) {
     try {
+      const outfit = await Outfit.findById(req.params.id)
+      if (!outfit) return res.status(404).json({ message: 'Outfit no encontrado' })
+      if (!esDueno(outfit, req)) {
+        return res.status(403).json({ message: 'No puedes editar este outfit' })
+      }
+
       await Outfit.addPrenda(req.params.id, req.body.prenda_id)
       res.json({ message: 'Prenda agregada al outfit' })
     } catch (error) {
@@ -206,6 +232,12 @@ const outfitController = {
 
   async quitarPrenda(req, res) {
     try {
+      const outfit = await Outfit.findById(req.params.id)
+      if (!outfit) return res.status(404).json({ message: 'Outfit no encontrado' })
+      if (!esDueno(outfit, req)) {
+        return res.status(403).json({ message: 'No puedes editar este outfit' })
+      }
+
       await Outfit.removePrenda(req.params.id, req.body.prenda_id)
       res.json({ message: 'Prenda quitada del outfit' })
     } catch (error) {
@@ -217,6 +249,9 @@ const outfitController = {
     try {
       const outfit = await Outfit.findById(req.params.id)
       if (!outfit) return res.status(404).json({ message: 'Outfit no encontrado' })
+      if (!esDueno(outfit, req)) {
+        return res.status(403).json({ message: 'No puedes probar este outfit' })
+      }
 
       const prendas = await Outfit.getPrendas(req.params.id) 
       if (!prendas || prendas.length === 0) {
