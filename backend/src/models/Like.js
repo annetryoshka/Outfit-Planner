@@ -15,11 +15,13 @@ const Like = {
         [user_id, prenda_id]
       )
       
-      // Incrementar contador
-      await client.query(
-        `UPDATE prendas SET likes_count = likes_count + 1 WHERE id = $1`,
-        [prenda_id]
-      )
+      // Incrementar contador solo si el like es nuevo
+      if (result.rowCount > 0) {
+        await client.query(
+          `UPDATE prendas SET likes_count = likes_count + 1 WHERE id = $1`,
+          [prenda_id]
+        )
+      }
       
       await client.query('COMMIT')
       return result.rows[0]
@@ -44,13 +46,15 @@ const Like = {
         [user_id, prenda_id]
       )
       
-      // Decrementar contador (no bajar de 0)
-      await client.query(
-        `UPDATE prendas 
-         SET likes_count = GREATEST(likes_count - 1, 0) 
-         WHERE id = $1`,
-        [prenda_id]
-      )
+      // Decrementar contador solo si había un like (no bajar de 0)
+      if (result.rowCount > 0) {
+        await client.query(
+          `UPDATE prendas 
+           SET likes_count = GREATEST(likes_count - 1, 0) 
+           WHERE id = $1`,
+          [prenda_id]
+        )
+      }
       
       await client.query('COMMIT')
       return result.rows[0]
