@@ -109,3 +109,5 @@ docker compose -f docker-compose.prod.yml logs -f
 docker compose -f docker-compose.prod.yml logs -f backend
 docker compose -f docker-compose.prod.yml restart
 ```
+
+No ejecutes `docker compose config` sin `--quiet` ni pegues su salida en chats o issues: imprime el contenido de backend/.env, incluidas las claves.
