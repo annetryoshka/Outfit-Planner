@@ -20,10 +20,8 @@ function Login() {
     e.preventDefault()
     setLoading(true)
     setError('')
-    console.log('Intentando login con:', form.email)
     try {
-      const response = await authService.login(form)
-      console.log('Login exitoso:', response)
+      await authService.login(form)
       navigate('/')
     } catch (err) {
       console.error('Error en login:', err)

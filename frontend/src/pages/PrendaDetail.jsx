@@ -336,7 +336,6 @@ const PrendaDetail = () => {
               {/*
                 NOMBRE DEL AUTOR - cliqueable con foto de perfil
               */}
-              {console.log('Campos de prenda (para debug):', Object.keys(prenda), '| user_id:', prenda.user_id, '| autor_id:', prenda.autor_id)}
               <div className="flex items-center gap-3 mb-4">
                 {autorFoto ? (
                   <Link
