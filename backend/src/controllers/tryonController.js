@@ -18,6 +18,9 @@ const tryonController = {
         try {
             const prueba = await TryOn.findById(req.params.id)
             if (!prueba) return res.status(404).json({ message: 'Prueba no encontrada' })
+            if (String(prueba.user_id) !== String(req.usuario.id)) {
+                return res.status(403).json({ message: 'No puedes ver esta prueba' })
+            }
             res.json(prueba)
         } catch (error) {
             res.status(500).json({ message: 'Error al obtener la prueba', error: error.message })
@@ -28,6 +31,9 @@ const tryonController = {
         try {
             const prueba = await TryOn.findById(req.params.id)
             if (!prueba) return res.status(404).json({ message: 'Prueba no encontrada' });
+            if (String(prueba.user_id) !== String(req.usuario.id)) {
+                return res.status(403).json({ message: 'No puedes eliminar esta prueba' })
+            }
 
             if (prueba.imagen_url) {
                 await deleteFromStorage(prueba.imagen_url, 'resultados_tryon');
