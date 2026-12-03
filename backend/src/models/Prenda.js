@@ -85,7 +85,20 @@ const Prenda = {
   },
 
   async delete(id) {
-    await pool.query('DELETE FROM prendas WHERE id = $1', [id])
+    // likes y guardados no tienen ON DELETE CASCADE: se borran en la misma transacción
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query('DELETE FROM likes WHERE prenda_id = $1', [id])
+      await client.query('DELETE FROM guardados WHERE prenda_id = $1', [id])
+      await client.query('DELETE FROM prendas WHERE id = $1', [id])
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
   }
 }
 

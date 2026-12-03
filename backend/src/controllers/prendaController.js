@@ -193,12 +193,17 @@ const prendaController = {
     try {
       const prenda = await Prenda.findById(req.params.id);
       if (!prenda) return res.status(404).json({ message: 'Prenda no encontrada' });
+      if (String(prenda.user_id) !== String(req.usuario.id)) {
+        return res.status(403).json({ message: 'No puedes eliminar esta prenda' });
+      }
+
+      // Primero la BD: si falla, la prenda no se queda sin imagen
+      await Prenda.delete(req.params.id);
 
       if (prenda.imagen_url) {
         await deleteFromStorage(prenda.imagen_url, 'prendas');
       }
 
-      await Prenda.delete(req.params.id);
       res.json({ message: 'Prenda eliminada' });
     } catch (error) {
       res.status(500).json({ message: 'Error al eliminar prenda', error: error.message })
