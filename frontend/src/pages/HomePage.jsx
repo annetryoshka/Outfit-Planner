@@ -229,10 +229,22 @@ const HomePage = () => {
   const [outfitIA, setOutfitIA] = useState(null)
 
   useEffect(() => {
-    climaService.obtenerUbicacion()
-      .then(({ lat, lon }) => climaService.outfitInteligente(lat, lon))
-      .then(data => setOutfitIA(data))
-      .catch(() => {})
+    // Requiere sesión: se pide al entrar si ya hay token, o justo después del login
+    const cargarOutfitIA = () => {
+      if (!localStorage.getItem('token')) return
+      climaService.obtenerUbicacion()
+        .then(({ lat, lon }) => climaService.outfitInteligente(lat, lon))
+        .then(data => setOutfitIA(data))
+        .catch(() => {})
+    }
+    const handleAuthChange = (event) => {
+      if (event.detail.type === 'login') cargarOutfitIA()
+      if (event.detail.type === 'logout') setOutfitIA(null)
+    }
+
+    cargarOutfitIA()
+    window.addEventListener('authChange', handleAuthChange)
+    return () => window.removeEventListener('authChange', handleAuthChange)
   }, [])
 
   // ── Lógica del chat
