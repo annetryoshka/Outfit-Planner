@@ -5,6 +5,7 @@ import prendaService from '../services/prendaService'
 import authService from '../services/authService'
 import { normalizeForDb, alignValueToOptions } from '../utils/normalizeForDb'
 import { Shirt } from 'lucide-react'
+import { urlCors } from '../utils/urlCors'
 
 
 const tipos = ['Superior', 'Inferior', 'Calzado', 'Accesorio', 'Otros']
@@ -286,7 +287,7 @@ const AddPrenda = () => {
       if (/\.png(\?|#|$)/i.test(imagePreview)) return
       setBgRemovalLoading(true)
       try {
-        const resp = await fetch(imagePreview, { mode: 'cors' })
+        const resp = await fetch(urlCors(imagePreview), { mode: 'cors' })
         if (!resp.ok) throw new Error('No se pudo descargar la imagen desde la URL.')
         const blob = await resp.blob()
         if (!blob.type.startsWith('image/')) throw new Error('La URL no devolvió una imagen válida.')

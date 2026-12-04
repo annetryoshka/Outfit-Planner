@@ -11,6 +11,7 @@ import climaService from '../services/climaService'
 import prendaService from '../services/prendaService'
 import ReactMarkdown from 'react-markdown';
 import guardadoService from '../services/guardadoService'
+import { urlCors } from '../utils/urlCors'
 
 // ── Una sola constante para alinear navbar y header del chat ──
 const NAVBAR_HEIGHT = '72px'
@@ -31,7 +32,7 @@ const PinCard = ({ item, miUserId, guardadosIds, guardandoId, onNavigate, onEdit
     setMenuOpen(false)
     if (!item.imagen_url) return
     try {
-      const res = await fetch(item.imagen_url)
+      const res = await fetch(urlCors(item.imagen_url))
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -228,10 +229,22 @@ const HomePage = () => {
   const [outfitIA, setOutfitIA] = useState(null)
 
   useEffect(() => {
-    climaService.obtenerUbicacion()
-      .then(({ lat, lon }) => climaService.outfitInteligente(lat, lon))
-      .then(data => setOutfitIA(data))
-      .catch(() => {})
+    // Requiere sesión: se pide al entrar si ya hay token, o justo después del login
+    const cargarOutfitIA = () => {
+      if (!localStorage.getItem('token')) return
+      climaService.obtenerUbicacion()
+        .then(({ lat, lon }) => climaService.outfitInteligente(lat, lon))
+        .then(data => setOutfitIA(data))
+        .catch(() => {})
+    }
+    const handleAuthChange = (event) => {
+      if (event.detail.type === 'login') cargarOutfitIA()
+      if (event.detail.type === 'logout') setOutfitIA(null)
+    }
+
+    cargarOutfitIA()
+    window.addEventListener('authChange', handleAuthChange)
+    return () => window.removeEventListener('authChange', handleAuthChange)
   }, [])
 
   // ── Lógica del chat
