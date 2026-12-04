@@ -7,6 +7,8 @@ exports.darLike = async (req, res) => {
     const user_id = req.usuario.id
 
     const like = await Like.darLike(user_id, prenda_id)
+    // Ya tenía like: no se vuelve a contar ni a notificar
+    if (!like) return res.json({ success: true, like: null })
 
     const prendaResult = await pool.query(
       'SELECT user_id FROM prendas WHERE id = $1',
