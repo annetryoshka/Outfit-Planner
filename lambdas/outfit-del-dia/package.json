@@ -1,0 +1,11 @@
+{
+  "name": "pinwand-lambda-outfit",
+  "version": "1.0.0",
+  "description": "Lambda programada que envía el outfit del día por correo con Bedrock y SES",
+  "type": "module",
+  "main": "index.mjs",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1021.0",
+    "@aws-sdk/client-sesv2": "^3.1021.0"
+  }
+}
