@@ -45,6 +45,21 @@ El script genera `backend/.env` desde SSM Parameter Store, inicia sesión en ECR
   IMAGE_TAG=<tag> ./deploy/deploy.sh
   ```
 
+## Despliegue automático (GitHub Actions)
+
+El workflow [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) hace solo lo que antes se hacía a mano:
+
+| Evento | Qué hace |
+|---|---|
+| Pull request a `main` | Compila las dos imágenes para detectar errores antes de unir. No toca AWS. |
+| Push a `main` (al unir un PR) | Compila, sube las imágenes a ECR con el tag del commit y `latest`, y ejecuta `deploy.sh` en la EC2 mediante Systems Manager. |
+| Ejecución manual (Actions → CI/CD → Run workflow) | Lo mismo que un push a `main`. |
+
+- **Sin access keys en GitHub.** El workflow obtiene credenciales temporales con OIDC y asume el rol `pinwand-github-deploy`, que solo puede usar la rama `main` de este repositorio. Su confianza está en [`iam/github-deploy-trust.json`](iam/github-deploy-trust.json) y sus permisos en [`iam/github-deploy-policy.json`](iam/github-deploy-policy.json): subir imágenes a los dos repositorios de ECR y enviar comandos a esta EC2.
+- **Trazabilidad.** Cada despliegue usa las imágenes con el tag del commit (`IMAGE_TAG=<sha>`) y su resultado queda en la pestaña Actions.
+- **Volver a una versión anterior:** en la EC2, `IMAGE_TAG=<sha anterior> ./deploy/deploy.sh`. ECR conserva las últimas 5 imágenes.
+- Las Lambdas (`lambdas/`) no se despliegan con este workflow.
+
 ## Construir y subir imágenes a ECR desde una PC
 
 Con `ECR_REGISTRY` exportado (`<cuenta>.dkr.ecr.us-east-1.amazonaws.com`) e iniciada la sesión en ECR:
@@ -55,8 +70,11 @@ export IMAGE_TAG=latest
 
 aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 docker compose -f docker-compose.prod.yml build
-docker compose -f docker-compose.prod.yml push
+docker push "$ECR_REGISTRY/pinwand-backend:$IMAGE_TAG"
+docker push "$ECR_REGISTRY/pinwand-frontend:$IMAGE_TAG"
 ```
+
+`docker compose push` no sirve aquí: exige que exista `backend/.env`, que en una PC no está.
 
 Si compilas desde una PC con arquitectura ARM (por ejemplo Apple Silicon), usa `--platform linux/amd64` al construir.
 
