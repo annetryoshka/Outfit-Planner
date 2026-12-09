@@ -1,0 +1,124 @@
+# CI/CD de PinWand
+# - Pull request a main: compila las imágenes para detectar errores antes de unir.
+# - Push a main (al unir un PR) o ejecución manual: compila, sube a ECR y despliega en la EC2.
+# Se autentica en AWS con OIDC: no hay access keys guardadas en GitHub.
+
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  AWS_ROLE_ARN: arn:aws:iam::672417491461:role/pinwand-github-deploy
+  ECR_REGISTRY: 672417491461.dkr.ecr.us-east-1.amazonaws.com
+  EC2_INSTANCE_ID: i-0f461b4a56bd1da31
+  APP_DIR: /opt/pinwand/Outfit-Planner
+
+jobs:
+  compilar:
+    name: Compilar imágenes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Compilar backend y frontend
+        env:
+          IMAGE_TAG: pr-${{ github.event.pull_request.number }}
+        run: |
+          # El compose de producción declara backend/.env; en CI basta uno vacío
+          touch backend/.env
+          docker compose -f docker-compose.prod.yml build
+
+  desplegar:
+    name: Desplegar en AWS
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    # Un despliegue a la vez; si llega otro, espera a que termine el anterior
+    concurrency:
+      group: despliegue-produccion
+      cancel-in-progress: false
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Credenciales temporales de AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          role-session-name: github-deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Iniciar sesión en ECR
+        run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+      - name: Compilar imágenes
+        run: |
+          touch backend/.env
+          docker compose -f docker-compose.prod.yml build
+
+      - name: Subir imágenes a ECR (tag del commit y latest)
+        run: |
+          for servicio in pinwand-backend pinwand-frontend; do
+            docker push "$ECR_REGISTRY/$servicio:$IMAGE_TAG"
+            docker tag "$ECR_REGISTRY/$servicio:$IMAGE_TAG" "$ECR_REGISTRY/$servicio:latest"
+            docker push "$ECR_REGISTRY/$servicio:latest"
+          done
+
+      - name: Desplegar en la EC2 (Systems Manager)
+        run: |
+          COMANDO="sudo -u ubuntu -H bash -lc 'cd $APP_DIR && GIT_PULL=true IMAGE_TAG=$IMAGE_TAG ./deploy/deploy.sh'"
+          PARAMETROS=$(jq -n --arg c "$COMANDO" '{commands: [$c], executionTimeout: ["900"]}')
+
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "deploy ${GITHUB_SHA::7}" \
+            --parameters "$PARAMETROS" \
+            --query Command.CommandId --output text)
+          echo "Comando de SSM: $COMMAND_ID"
+
+          # Espera hasta 15 minutos a que termine deploy.sh
+          for intento in $(seq 1 90); do
+            sleep 10
+            ESTADO=$(aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$EC2_INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            echo "Estado: $ESTADO"
+            case "$ESTADO" in
+              Pending|InProgress|Delayed) continue ;;
+              *) break ;;
+            esac
+          done
+
+          echo "----- Salida de deploy.sh -----"
+          aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$EC2_INSTANCE_ID" \
+            --query StandardOutputContent --output text
+          echo "----- Errores -----"
+          aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$EC2_INSTANCE_ID" \
+            --query StandardErrorContent --output text
+
+          if [ "$ESTADO" != "Success" ]; then
+            echo "::error::El despliegue terminó con estado $ESTADO"
+            exit 1
+          fi
+
+      - name: Resumen
+        run: |
+          {
+            echo "### Despliegue completado"
+            echo "- Commit: \`${GITHUB_SHA::7}\`"
+            echo "- Imágenes: \`pinwand-backend:$IMAGE_TAG\` y \`pinwand-frontend:$IMAGE_TAG\`"
+            echo "- App: https://dhcpp8i9jpny9.cloudfront.net"
+          } >> "$GITHUB_STEP_SUMMARY"
